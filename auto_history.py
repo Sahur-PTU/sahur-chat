@@ -86,12 +86,12 @@ def sending():
   
 
 def main() :
-  t1 = threading.Thread(target=read_history(), name="thr-1") # поток чтения
+  t1 = threading.Thread(target=read_history, name="thr-1") # поток чтения
   t1.start()
 
-  sending() # поток писанины
+  sending() # поток записи (основной)
 
-  #t1.join()
+  t1.join() 
 
 
 
