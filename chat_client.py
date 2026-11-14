@@ -1,10 +1,10 @@
 # Sahur-PTU Chat / v 0.3.2 / 18.08.2026
 
-import os
-import sys
+from os import system, mkdir, makedirs
+from sys import platform, exit as sys_exit
 import json
-import time
-import datetime
+from time import sleep, time
+from datetime import datetime 
 import subprocess
 import threading
 import atexit
@@ -27,10 +27,13 @@ import auto_history
 # 11. Сделать протокол полного отключения работы мессенджера прямо из клиента админа 
 # 12. Оформить обмен файлами
 
+# 13. табло загрузки. всякие прогресс-бары: "создаем хранилище", "подгружаем данные с сервера" и всякие вариации ошибок и фирменный аски арт при запуске
+
+# 14. записывать в дату отправки не только день и месяц но еще и год  
+
 init()  
-# os.system('mode con: cols=60 lines=17')
-version = "sahur-chat / v 0.3.3 / 09.08.2026"
-print(version) # сделать проверку на обновления 
+# system('mode con: cols=60 lines=17')
+version = "sahur-chat / v 0.3.3 / 09.08.2026" # сделать проверку на обновления  
 
 #  /admin - открыть админ меню
 
@@ -57,7 +60,7 @@ theme = {'color_1':"", 'color_2':"", 'color_3':""}
 forbidden = ['help','rename','repassw','change','exit',' ','support','create','rename chat','del chat','party','clear','leave','add','kick',
 'mute','unmute','admins','base','users','channels','chats','sessions','support','id search','name search','ban','unban','del user','del channel']
 
-local = { "login": {}, "status": "False", 
+local = { "login": {}, "status": "False", "system":'windows',
           "settings": {"mode":"manual_update", "theme":"standart"}, 
           "cache": {"channel":"0001", "username":"user_2"} }
 
@@ -104,8 +107,8 @@ local_file_info = ["data/local.json", "local.json", local]
 parameters = {'system':"none", 'clearOutput':'none','runFile':'none'}
 def crossPlatform():
   global parameters
-  os = sys.platform
-  if os == "win32": parameters = {'system': "win32", 'clearOutput': "cls", 'runFile': "os.startfile", 'createFile': "echo. >"}
+  os = platform
+  if os == "win32": parameters = {'system': "win32", 'clearOutput': "cls", 'runFile': ".startfile", 'createFile': "echo. >"}
   if os == "darwin": parameters = {'system': "drawin", 'clearOutput': "clear",'runFile': "subprocess.Popen", 'createFile': "touch"}
   if os == "linux": parameters = {'system': "linux", 'clearOutput': "clear", 'runFile': "subprocess.Popen", 'createFile': "touch"}
   if os == "android": parameters = {'system': "android", 'clearOutput': "clear", 'runFile': "subprocess.Popen", 'createFile': "touch"}
@@ -114,7 +117,7 @@ def crossPlatform():
 
 def error(err, sec): # функция обработки ошибки
   #errors = [['001', ],]
-  print(f"ошибка : {err}"); time.sleep(sec)
+  print(f"ошибка : {err}"); sleep(sec)
 
 # os.mkdir('data')
 
@@ -128,25 +131,25 @@ def json_read(path, filename, data) : # чтение данных
       new_data = json.load(file)
       data.clear(); data.update(new_data)
   except FileNotFoundError: 
-    print(f'файл "{filename}" не найден'); time.sleep(1)
+    print(f'файл "{filename}" не найден'); sleep(1)
     _write = json_write(path, filename, data)
-    print("создан в локальной папке"); time.sleep(1)
+    print("создан в локальной папке"); sleep(1)
 
 
 def _exit(): # безопасный выход
-  print(log), time.sleep(0.5)
+  print(log), sleep(0.5)
   if log[1] in smss['users']: smss['users'][log[1]]['activity'] = "inactive" 
   update_write_local = json_write(general_file_info[0], general_file_info[1], general_file_info[2])
   update_write = json_write(general_file_info[0], general_file_info[1], general_file_info[2])
   flag[1] = True
-  print('сохранение'); time.sleep(0.5)
-  sys.exit()
+  print('сохранение'); sleep(0.5)
+  sys_exit()
 
 @atexit.register
 def on_exit(): # отслеживание выхода
     if flag[1] == True: pass
     else:
-      print("завершаемся"); time.sleep(0.5)
+      print("завершаемся"); sleep(0.5)
       safe_exit = _exit() 
 
 def theme_setup(theme): # смена темы !!! доработать !!!
@@ -163,13 +166,13 @@ def check_admin(channel, username) : # сверка имени админа в �
 
 def system_msg(chat_name, msg) : # отправка системного сообщения
     num = len(smss['channels'][chat_name]['msgs']) + 1
-    smss['channels'][chat_name]['msgs'][num] = {'name':'sys','num':num,'msg':msg,'time':str(datetime.datetime.now())[5:-7]}
+    smss['channels'][chat_name]['msgs'][num] = {'name':'sys','num':num,'msg':msg,'time':str(datetime.now())[5:-7]}
     update_write = json_write(general_file_info[0], general_file_info[1], general_file_info[2])
 
 
 def support_chat(chat_n): # чат с поддержкой 
   while True:
-    os.system(parameters['clearOutput'])
+    system(parameters['clearOutput'])
     _read = json_read(general_file_info[0], general_file_info[1], general_file_info[2])
     if chat_n in smss['support']:
         print(Fore.YELLOW,"support chat :", chat_n, Style.RESET_ALL)
@@ -184,12 +187,12 @@ def support_chat(chat_n): # чат с поддержкой
         elif new_msg == 'del': pass  
         else: 
           num = len(smss['support'][chat_n]['msgs']) + 1
-          smss['support'][chat_n]['msgs'][num] = {'name':log[0],'num':num,'msg':new_msg,'time':str(datetime.datetime.now())[5:-7]}
+          smss['support'][chat_n]['msgs'][num] = {'name':log[0],'num':num,'msg':new_msg,'time':str(datetime.now())[5:-7]}
           update_write = json_write(general_file_info[0], general_file_info[1], general_file_info[2])
           continue
     else: 
       num = len(smss['support'])
-      smss['support'][chat_n] = {"number":num,"username":log[0],"adminname":"","msgs":{"1":{'name':'sys','num':num,'msg':'новый чат','time':str(datetime.datetime.now())[5:-7]} }}
+      smss['support'][chat_n] = {"number":num,"username":log[0],"adminname":"","msgs":{"1":{'name':'sys','num':num,'msg':'новый чат','time':str(datetime.now())[5:-7]} }}
       update_write = json_write(general_file_info[0], general_file_info[1], general_file_info[2])
       continue
 
@@ -201,9 +204,9 @@ def directory(action) : # создание, управление и провер
         pass
 
       if class_name == "folder":
-        os.mkdir(directory)
+        mkdir(directory)
       if class_name == "folders": 
-        os.makedirs(directory)
+        makedirs(directory, exist_ok=True)
 
       if class_name == "file":
         with open(class_name, 'w', encoding='utf-8') as file:
@@ -218,8 +221,8 @@ def directory(action) : # создание, управление и провер
         
   except: pass
 
-directory('create')
-exit()
+#directory('create')
+#exit()
 
 def api() : # обмен с сервером
   try:
@@ -265,22 +268,22 @@ def admin_menu(): # админ панель
       print("/del channel - удаление канала")
     if command == "base" or command == '/base': # вывод всей базы
       for dataSUBBLOK in smss:
-        print('*',dataSUBBLOK, ':'); time.sleep(0.1)
+        print('*',dataSUBBLOK, ':'); sleep(0.1)
         for dataLINE in smss[dataSUBBLOK]:
           print(' ', smss[dataSUBBLOK][dataLINE])
     elif command == "users" or command == '/users': # список пользователей
-      for j in smss['users']: print(j, smss['users'][j]); time.sleep(0.01)
+      for j in smss['users']: print(j, smss['users'][j]); sleep(0.01)
     elif command == "admins" or command == '/admins': # список админов
-      for j in smss['admins']: print(j, smss['admins'][j]); time.sleep(0.01)
+      for j in smss['admins']: print(j, smss['admins'][j]); sleep(0.01)
     elif command == "channels" or command == '/channels': # список чатов
       for chat_name in smss['channels']:
           for sms in smss['channels'][chat_name]['msgs']: pass
-          print(' ['+smss['channels'][chat_name]['chat_name']+']',':',smss['channels'][chat_name]['msgs'][sms]['msg'][0:30]+'...'); time.sleep(0.05)
+          print(' ['+smss['channels'][chat_name]['chat_name']+']',':',smss['channels'][chat_name]['msgs'][sms]['msg'][0:30]+'...'); sleep(0.05)
     elif command == "sessions" or command == '/sessions': # список сессий
-      for j in smss['sessions']: print('['+j+']\n', 'first :',smss['sessions'][j]['first'],'\n last  :',smss['sessions'][j]['last']); time.sleep(0.05)
+      for j in smss['sessions']: print('['+j+']\n', 'first :',smss['sessions'][j]['first'],'\n last  :',smss['sessions'][j]['last']); sleep(0.05)
     elif command == "applications" or command == '/applications': # список зачвок на регистрацию
       for applc in smss['applications']:
-        print('',smss['applications'][applc]['num'], smss['applications'][applc]); time.sleep(0.05)
+        print('',smss['applications'][applc]['num'], smss['applications'][applc]); sleep(0.05)
       applc1 = input("номер заявки: ")
       if applc1 in smss['applications']:
         print(smss['applications'][applc1], "\n[1] - Одобрить\n[2] - Отклонить")
@@ -288,12 +291,12 @@ def admin_menu(): # админ панель
         if de == '1':
           for id_user in smss['users']: id1 = str(int(smss['users'][id_user]['id']) + 1)
           smss['users'][id1] = {"id":id1, "name":smss['applications'][applc1]['name'], "passw":smss['applications'][applc1]['passw'],
-                                "activity": "inactive", "status": "unblocked", "reg_date": str(datetime.datetime.now())[:-10] }
+                                "activity": "inactive", "status": "unblocked", "reg_date": str(datetime.now())[:-10] }
           del smss['applications'][applc1]
           update_write = json_write(general_file_info[0], general_file_info[1], general_file_info[2])
-          print("пользователь успешно добавлен!"); time.sleep(1)
+          print("пользователь успешно добавлен!"); sleep(1)
         else: pass
-      else: print("нету такой"); time.sleep(1)
+      else: print("нету такой"); sleep(1)
     elif command == "support" or command == '/support': # меню поддержки
      while True:
       _read = json_read(general_file_info[0], general_file_info[1], general_file_info[2])
@@ -316,7 +319,7 @@ def admin_menu(): # админ панель
     elif command == "id search" or command == '/id search': # поиск по айди
       id_search = input("id: ")
       if id_search in smss['users']: print(id_search, smss['users'][id_search])
-      else: print("нету такого"); time.sleep(0.2)
+      else: print("нету такого"); sleep(0.2)
     elif command == 'name search' or command == '/name search': # поиск по имени
       name = input("имя: ")
       for id1 in smss['users']:
@@ -346,7 +349,7 @@ def admin_menu(): # админ панель
           l_f_a = leave_from_acc(log[0], log[1])
           del smss['users'][id1]
           update_write = json_write(general_file_info[0], general_file_info[1], general_file_info[2])
-          print(f"пользователь {id1} {del_username} удалён"); time.sleep(1)
+          print(f"пользователь {id1} {del_username} удалён"); sleep(1)
           if id1 == log[1]: 
             return "back_in_start_menu"
         else: continue
@@ -373,12 +376,12 @@ def login(): # авторизация
           passw = input("passw: ")
           if passw == smss["users"][user1]["passw"]:
             if smss['users'][user1]['status'] == 'unblocked':
-              print("вход успешный"); time.sleep(0.5)
+              print("вход успешный"); sleep(0.5)
               num_session = len(smss['sessions'])
               smss["users"][user1]["activity"] = "active"
               if user in smss['sessions']: first = smss['sessions'][user]['first']
-              else: first = str(datetime.datetime.now())[:-10]
-              smss["sessions"][user] = {'first':first, 'last':str(datetime.datetime.now())[:-10]}
+              else: first = str(datetime.now())[:-10]
+              smss["sessions"][user] = {'first':first, 'last':str(datetime.now())[:-10]}
               local['status'] = "True"
               local['login'] = {"name":user,"id":user1,"num_session":num_session}
               update_write_local = json_write(local_file_info[0], local_file_info[1], local_file_info[2])
@@ -397,7 +400,7 @@ def login(): # авторизация
               if de == '1': support_chat(user)
           else: print("неправильно")
       if s == False: 
-         print("нету таких"); time.sleep(1)
+         print("нету таких"); sleep(1)
          continue
       elif s == True: break
   #os.system(parameters['clearOutput'])
@@ -414,8 +417,8 @@ def login(): # авторизация
           num_session = len(smss['sessions'])
           smss["users"][log[1]]["activity"] = "active"
           if log[0] in smss['sessions']: first = smss['sessions'][log[0]]['first']
-          else: first = str(datetime.datetime.now())[:-10]
-          smss["sessions"][log[0]] = {'first':first, 'last':str(datetime.datetime.now())[:-10]}
+          else: first = str(datetime.now())[:-10]
+          smss["sessions"][log[0]] = {'first':first, 'last':str(datetime.now())[:-10]}
           update_write = json_write(general_file_info[0], general_file_info[1], general_file_info[2])
           break
         else: 
@@ -438,16 +441,16 @@ def registration() : # регистрация
       if len(passw) > 3 and len(passw) < 30:
         for id_users in smss['users']:
           if name == smss['users'][id_users]['name']:
-            print("пользователь с таким именем уже есть"); time.sleep(1)
+            print("пользователь с таким именем уже есть"); sleep(1)
             break
         else:
           num = str(len(smss['applications']) + 1) 
-          smss['applications'][num] = {"num":num,"name":name, 'passw':passw, "time":str(datetime.datetime.now())[5:-7]} 
+          smss['applications'][num] = {"num":num,"name":name, 'passw':passw, "time":str(datetime.now())[5:-7]} 
           update_write = json_write(general_file_info[0], general_file_info[1], general_file_info[2])
-          print("заявка на регистрацию успешно отправлена!"); time.sleep(1)
-          print("модерация мессенджера рассмотрит её в ближайшее время"); time.sleep(1.5)
+          print("заявка на регистрацию успешно отправлена!"); sleep(1)
+          print("модерация мессенджера рассмотрит её в ближайшее время"); sleep(1.5)
           return "allowed"
-      else: print("пароль должен содержать не менее 3-х и не более 30 символов"); time.sleep(1.5)
+      else: print("пароль должен содержать не менее 3-х и не более 30 символов"); sleep(1.5)
     except KeyboardInterrupt: break
 
 def commands(channel, user, user1) :
@@ -455,22 +458,22 @@ def commands(channel, user, user1) :
     if channel == '/version': print(version); input("< ")
 
     elif channel == '/settings': 
-        print("[1] - Режим отображения истории"); time.sleep(0.1)
-        print("[2] - Локальное хранилище"); time.sleep(0.1)
-        print("[3] - Персонализация"); time.sleep(0.1)
-        print("[ ] - Назад"); time.sleep(0.1)
+        print("[1] - Режим отображения истории"); sleep(0.1)
+        print("[2] - Локальное хранилище"); sleep(0.1)
+        print("[3] - Персонализация"); sleep(0.1)
+        print("[ ] - Назад"); sleep(0.1)
         de = input("> ")
         if de == '1': 
-          print("[1] - Ручное обновление"); time.sleep(0.1)
-          print("[2] - Отдельное окно"); time.sleep(0.1)
-          print("[3] - Комбинированный"); time.sleep(0.1)
+          print("[1] - Ручное обновление"); sleep(0.1)
+          print("[2] - Отдельное окно"); sleep(0.1)
+          print("[3] - Комбинированный"); sleep(0.1)
           de == input(">> ")
           if de == '1': local['settings']['mode'] = "manual_update"
           elif de == '2': local['settings']['mode'] = "separate_update"
           elif de == '3': local['settings']['mode'] = "auto_update"
           else: return 'continue'
           _write_local = json_write(general_file_info[0], general_file_info[1], general_file_info[2])
-          print("настройки сохранены"); time.sleep(1)
+          print("настройки сохранены"); sleep(1)
         elif de == '2': 
           print(" [1] - очистить хранилище")
           print(" [ ] - назад")
@@ -485,7 +488,7 @@ def commands(channel, user, user1) :
       for chat_name in smss['channels']:
           if user in smss['channels'][chat_name]['party']:
             for sms in smss['channels'][chat_name]['msgs']: pass
-            print(' ['+smss['channels'][chat_name]['chat_name']+']',':',smss['channels'][chat_name]['msgs'][sms]['msg'][0:30]+'...'); time.sleep(0.05)
+            print(' ['+smss['channels'][chat_name]['chat_name']+']',':',smss['channels'][chat_name]['msgs'][sms]['msg'][0:30]+'...'); sleep(0.05)
       input("< ")
       return 'continue'
 
@@ -495,15 +498,15 @@ def commands(channel, user, user1) :
         if rename not in forbidden:
           for j in smss['users']:
             if rename == smss['users'][j]['name']:
-              print('есть такой уже'), time.sleep(1)
+              print('есть такой уже'), sleep(1)
               return 'in_the_dict'
           if user in smss['support']:
-            print("ого, даже в поддержку писал"); time.sleep(0.5)
+            print("ого, даже в поддержку писал"); sleep(0.5)
             support_chat_data = smss['support'][user]
             del smss['support'][user]
             smss['support'][rename] = support_chat_data
             smss['support'][rename]['username'] = rename
-            print(smss['support'][rename]); time.sleep(5)
+            print(smss['support'][rename]); sleep(5)
           smss['users'][user1]['name'] = rename
           session_data = smss['sessions'][user]
           del smss['sessions'][user]
@@ -513,24 +516,24 @@ def commands(channel, user, user1) :
           log[0] = rename
           for chat_name in smss['channels']:
             if user in smss['channels'][chat_name]['party']:
-              print("нашли бегунка"); time.sleep(0.3)
-              print(smss['channels'][chat_name]['party'][user]); time.sleep(0.5)
+              print("нашли бегунка"); sleep(0.3)
+              print(smss['channels'][chat_name]['party'][user]); sleep(0.5)
               del smss['channels'][chat_name]['party'][user]
               smss['channels'][chat_name]['party'][rename] = {'name':rename,'rank':'participant','status':'unmute'}
               break
-          else: print('не, нету в чатах'); time.sleep(0.5)
+          else: print('не, нету в чатах'); sleep(0.5)
           if user in smss['admins']:
             del smss['admins'][user]
             smss['admins'][rename] = rename
-          print("имя изменено!"); time.sleep(1)
+          print("имя изменено!"); sleep(1)
           update_write = json_write(general_file_info[0], general_file_info[1], general_file_info[2])
           update_write_local = json_write(local_file_info[0], local_file_info[1], local_file_info[2])
           return 'continue'
         else: 
-          print("имя не может содержать системные команды и флаги"); time.sleep(2)
+          print("имя не может содержать системные команды и флаги"); sleep(2)
           return 'continue'
       else: 
-        print("имя должно содержать не менее 1-го и не более 20 символов"); time.sleep(2)
+        print("имя должно содержать не менее 1-го и не более 20 символов"); sleep(2)
         return 'continue'
 
     elif channel == '/repassw': # смена пароля
@@ -538,9 +541,9 @@ def commands(channel, user, user1) :
       if len(repassw) > 3 and len(repassw) < 30:
         smss['users'][user1]['passw'] = repassw 
         update_write = json_write(general_file_info[0], general_file_info[1], general_file_info[2])
-        print("пароль успешно изменён!"); time.sleep(1)
+        print("пароль успешно изменён!"); sleep(1)
         return 'continue'
-      else: print("пароль должен содержать не менее 3-х и не более 30 символов"); time.sleep(1.5)
+      else: print("пароль должен содержать не менее 3-х и не более 30 символов"); sleep(1.5)
 
     elif channel == '/change': # смена учётки
         l_f_a = leave_from_acc(log[0], log[1])
@@ -556,9 +559,9 @@ def commands(channel, user, user1) :
         if chat_name not in forbidden:
           smss['channels'][chat_name] = {'chat_name':chat_name,'party':{log[0]:{"rank":"owner","status":"unmute"}}, 'msgs':{}}
           _system_msg = system_msg(chat_name, "новый чат")
-          print("чат успешно создан!"); time.sleep(1)
-        else: print("имя не может содержать системные команды и флаги"); time.sleep(2)
-      else: print("название должено содержать не менее 1-го и не более 20 символов"); time.sleep(1.5)
+          print("чат успешно создан!"); sleep(1)
+        else: print("имя не может содержать системные команды и флаги"); sleep(2)
+      else: print("название должено содержать не менее 1-го и не более 20 символов"); sleep(1.5)
     
     elif channel == "/del channel": # удаление своего чата
       chat_name = input("название: ")
@@ -567,10 +570,10 @@ def commands(channel, user, user1) :
           if smss['channels'][chat_name]['party'][user]['rank'] == 'admin':
               del smss['channels'][chat_name]
               update_write = json_write(general_file_info[0], general_file_info[1], general_file_info[2])
-              print(f"канал {chat_name} удалён"); time.sleep(1)
-          else: print("вы не являетесь владельцем этого чата"); time.sleep(1)
-        else: print("вы не в списке данного чата"); time.sleep(1)
-      else: print("не существует такого чата"); time.sleep(1)
+              print(f"канал {chat_name} удалён"); sleep(1)
+          else: print("вы не являетесь владельцем этого чата"); sleep(1)
+        else: print("вы не в списке данного чата"); sleep(1)
+      else: print("не существует такого чата"); sleep(1)
 
     elif channel == '/rename channel': # смена имени своего чата
       chat_name = input("текущее название чата: ")
@@ -584,24 +587,24 @@ def commands(channel, user, user1) :
               smss['channels'][rename_chat] = chat_data
               del smss['channels'][chat_name]
               _system_msg = system_msg(rename_chat, "чат переименован")
-              print("чат успешно переименован!"); time.sleep(1)
-            else: print("название должено содержать не менее 1-го и не более 20 символов"); time.sleep(1.5)
-          else: print("вы не владелец чата"); time.sleep(1.5)
-        else: print("вы не состоите в этом чате"); time.sleep(1.5)
-      else: print("такого чата не существует"); time.sleep(1.5)
+              print("чат успешно переименован!"); sleep(1)
+            else: print("название должено содержать не менее 1-го и не более 20 символов"); sleep(1.5)
+          else: print("вы не владелец чата"); sleep(1.5)
+        else: print("вы не состоите в этом чате"); sleep(1.5)
+      else: print("такого чата не существует"); sleep(1.5)
 
     elif channel == '/admin' or channel == 'admin': # админ-панель
       if user in smss['admins']: admin_menu()
 
     else: 
-      print("такой команды не существует"); time.sleep(1)
+      print("такой команды не существует"); sleep(1)
 
 def channel_commands(channel, user, user1, new_msg):
             if new_msg == '/leave' or new_msg == '/leave ': # покидание чата
                 if user in smss['channels'][channel]['party']:
                   del smss['channels'][channel]['party'][user]
                   print("вы покинули беседу")
-                  print(smss['channels'][channel]); time.sleep(1)
+                  print(smss['channels'][channel]); sleep(1)
                   _system_msg = system_msg(channel, f"@{user} покинул чат")
                   return 'break'
                 else: return 'break'
@@ -613,16 +616,16 @@ def channel_commands(channel, user, user1, new_msg):
               if del_num in smss['channels'][channel]['msgs']:
                   _chek_admin = check_admin(channel, user)
                   if smss['channels'][channel]['msgs'][del_num]['name'] == user or _chek_admin == 'true_admin' or _chek_admin == 'true_owner' or _chek_admin == 'in_sahur_admins':
-                    print('<'+smss['channels'][channel]['msgs'][del_num]['msg']+'>', 'удалено'); time.sleep(1)
+                    print('<'+smss['channels'][channel]['msgs'][del_num]['msg']+'>', 'удалено'); sleep(1)
                     smss['channels'][channel]['msgs'][del_num]['msg'] = "сообщение удалено"
                     update_write = json_write(general_file_info[0], general_file_info[1], general_file_info[2])
-                  else: print("это не ваше сообщение"); time.sleep(1)
-              else: print("нету такого сообщения"); time.sleep(1)
+                  else: print("это не ваше сообщение"); sleep(1)
+              else: print("нету такого сообщения"); sleep(1)
 
             elif new_msg == '/party' or new_msg == '/party ': # список участников чата
               print("участники чата:")
               for participant in smss['channels'][channel]['party']:
-                print(' @'+participant, '['+smss['channels'][channel]['party'][participant]['rank']+']'); time.sleep(0.03)
+                print(' @'+participant, '['+smss['channels'][channel]['party'][participant]['rank']+']'); sleep(0.03)
               input("< ")
 
             elif new_msg == '/clear' or new_msg == '/clear ': # полная очистка истории чата
@@ -633,10 +636,10 @@ def channel_commands(channel, user, user1, new_msg):
                     smss['channels'][channel]['msgs'].clear()
                     _system_msg = system_msg(channel, "чат очищен")
                     write_sms = json_write(general_file_info[0], general_file_info[1], general_file_info[2])
-                    print("история обнулена"); time.sleep(1)
+                    print("история обнулена"); sleep(1)
                     return 'continue'
-                  else: print("вы замьючены"); time.sleep(1)
-                else: print("у вас недостаточно прав для таких махинаций"); time.sleep(1)
+                  else: print("вы замьючены"); sleep(1)
+                else: print("у вас недостаточно прав для таких махинаций"); sleep(1)
 
             elif new_msg.startswith('/add admin'): # выдача админки участнику
               elms_command = new_msg.split(" ")
@@ -649,10 +652,10 @@ def channel_commands(channel, user, user1, new_msg):
                     smss['channels'][channel]['party'][add_admin_name]['rank'] = 'admin'
                     _system_msg = system_msg(channel, f"@{add_admin_name} получил статус администратора")
                     update_write = json_write(general_file_info[0], general_file_info[1], general_file_info[2])
-                    print(f"пользователь {add_admin_name} теперь админ!"); time.sleep(1)
-                  else: print("вы не можете понизить владельца"); time.sleep(1)
-                else: print("пользователь не состоит в беседе"); time.sleep(1.5)
-              else: print("у вас недостаточно прав для таких махинаций"); time.sleep(1.5)
+                    print(f"пользователь {add_admin_name} теперь админ!"); sleep(1)
+                  else: print("вы не можете понизить владельца"); sleep(1)
+                else: print("пользователь не состоит в беседе"); sleep(1.5)
+              else: print("у вас недостаточно прав для таких махинаций"); sleep(1.5)
 
             elif new_msg.startswith('/add'): # добавление участника в чат
               elms_command = new_msg.split(" ")
@@ -663,15 +666,15 @@ def channel_commands(channel, user, user1, new_msg):
                 for user_id in smss['users']:
                   if add_user_name == smss['users'][user_id]['name']:
                     if add_user_name in smss['channels'][channel]['party']: 
-                      print("пользователь уже состоит в беседе"); time.sleep(1)
+                      print("пользователь уже состоит в беседе"); sleep(1)
                       break
                     smss['channels'][channel]['party'][add_user_name] = {'rank':'participant','status':'unmute'}
                     _system_msg = system_msg(channel, f"@{add_user_name} добавлен в чат")
                     update_write = json_write(general_file_info[0], general_file_info[1], general_file_info[2])
-                    print(f"пользователь {add_user_name} успешно добавлен!"); time.sleep(1)
+                    print(f"пользователь {add_user_name} успешно добавлен!"); sleep(1)
                     break
-                else: print("пользователя с таким именем не существует"); time.sleep(1.5)
-              else: print("у вас недостаточно прав для таких махинаций"); time.sleep(1.5)
+                else: print("пользователя с таким именем не существует"); sleep(1.5)
+              else: print("у вас недостаточно прав для таких махинаций"); sleep(1.5)
 
             elif new_msg.startswith('/demote'): # разжалование администратора
               elms_command = new_msg.split(" ")
@@ -681,14 +684,14 @@ def channel_commands(channel, user, user1, new_msg):
               if _chek_admin == 'true_owner' or _chek_admin == 'in_sahur_admins':
                 if demote_name in smss['channels'][channel]['party']:
                   if smss['channels'][channel]['party'][demote_name]['rank'] == "admin":
-                    print(smss['channels'][channel]['party'][demote_name]); time.sleep(1.5)
+                    print(smss['channels'][channel]['party'][demote_name]); sleep(1.5)
                     smss['channels'][channel]['party'][demote_name]['rank'] = "participant"
                     _system_msg = system_msg(channel, f"участник @{demote_name} разжалован")
                     update_write = json_write(general_file_info[0], general_file_info[1], general_file_info[2])
-                    print(f"админ {demote_name} успешно разжалован!"); time.sleep(1)
-                  else: print("участник не является администратором"); time.sleep(1)
-                else: print("пользователь не состоит в этой беседе"); time.sleep(1) 
-              else: print("у вас недостаточно прав для таких махинаций"); time.sleep(1)
+                    print(f"админ {demote_name} успешно разжалован!"); sleep(1)
+                  else: print("участник не является администратором"); sleep(1)
+                else: print("пользователь не состоит в этой беседе"); sleep(1) 
+              else: print("у вас недостаточно прав для таких махинаций"); sleep(1)
 
             elif new_msg.startswith('/kick'): # исключение участника из чата
               elms_command = new_msg.split(" ")
@@ -701,10 +704,10 @@ def channel_commands(channel, user, user1, new_msg):
                       del smss['channels'][channel]['party'][kick_user_name]
                       _system_msg = system_msg(channel, f"@{kick_user_name} исключён из чата")
                       update_write = json_write(general_file_info[0], general_file_info[1], general_file_info[2])
-                      print(f"пользователь {kick_user_name} успешно удалён из беседы!"); time.sleep(1)
-                  else: print("нельзя удалять админов и владельцев"); time.sleep(1.5)
-                else: print("пользователь не состоит в беседе"); time.sleep(1.5)
-              else: print("у вас недостаточно прав для таких махинаций"); time.sleep(1.5)
+                      print(f"пользователь {kick_user_name} успешно удалён из беседы!"); sleep(1)
+                  else: print("нельзя удалять админов и владельцев"); sleep(1.5)
+                else: print("пользователь не состоит в беседе"); sleep(1.5)
+              else: print("у вас недостаточно прав для таких махинаций"); sleep(1.5)
 
             elif new_msg.startswith('/mute'): # мут участника в чате
               elms_command = new_msg.split(" ")
@@ -717,10 +720,10 @@ def channel_commands(channel, user, user1, new_msg):
                         smss['channels'][channel]['party'][mute_user_name]['status'] = 'mute'
                         _system_msg = system_msg(channel, f"@{mute_user_name} замьючен")
                         update_write = json_write(general_file_info[0], general_file_info[1], general_file_info[2])
-                        print(f"пользователь {mute_user_name} успешно замьючен!"); time.sleep(1)
-                  else: print("нельзя мутить админов"); time.sleep(1.5)
-                else: print("пользователь не состоит в беседе"); time.sleep(1.5)
-              else: print("у вас недостаточно прав для таких махинаций"); time.sleep(1.5)
+                        print(f"пользователь {mute_user_name} успешно замьючен!"); sleep(1)
+                  else: print("нельзя мутить админов"); sleep(1.5)
+                else: print("пользователь не состоит в беседе"); sleep(1.5)
+              else: print("у вас недостаточно прав для таких махинаций"); sleep(1.5)
 
             elif new_msg.startswith('/unmute'): # размут участника в чате
               elms_command = new_msg.split(" ")
@@ -732,18 +735,18 @@ def channel_commands(channel, user, user1, new_msg):
                       smss['channels'][channel]['party'][mute_user_name]['status'] = 'unmute'
                       _system_msg = system_msg(channel, f"@{mute_user_name} размьючен")
                       update_write = json_write(general_file_info[0], general_file_info[1], general_file_info[2])
-                      print(f"пользователь {mute_user_name} успешно размьючен!"); time.sleep(1)
-                else: print("пользователь не состоит в беседе"); time.sleep(1.5)
-              else: print("у вас недостаточно прав для таких махинаций"); time.sleep(1.5)
+                      print(f"пользователь {mute_user_name} успешно размьючен!"); sleep(1)
+                else: print("пользователь не состоит в беседе"); sleep(1.5)
+              else: print("у вас недостаточно прав для таких махинаций"); sleep(1.5)
 
             else: 
-              print("такой команды не существует"); time.sleep(1)
+              print("такой команды не существует"); sleep(1)
   #except: pass
 
 def menu() : # основное меню
   user, user1, s, num_session = log
   while s == True:
-    os.system(parameters['clearOutput'])
+    system(parameters['clearOutput'])
     read_sms = json_read(general_file_info[0], general_file_info[1], general_file_info[2])
     if user in smss["admins"]: print("[admin]","@"+ user)
     else: print(" @"+user)
@@ -756,7 +759,7 @@ def menu() : # основное меню
         if mode[0] == "manual_update":
           if user in smss['channels'][channel]["party"] or user in smss["admins"]:
             while True:
-              os.system(parameters['clearOutput'])
+              system(parameters['clearOutput'])
               read_sms = json_read(general_file_info[0], general_file_info[1], general_file_info[2])
               print(Fore.YELLOW+" Channel :", channel, Style.RESET_ALL)
               for smska in smss['channels'][channel]['msgs']:
@@ -764,13 +767,13 @@ def menu() : # основное меню
                   print('['+smss['channels'][channel]['msgs'][smska]['time']+']',Fore.GREEN+smska,'@'+smss['channels'][channel]['msgs'][smska]['name']+':',smss['channels'][channel]['msgs'][smska]['msg'],Style.RESET_ALL)
                 else: # возможно добавить отключение отображения удалённых сообщений
                   print('['+smss['channels'][channel]['msgs'][smska]['time']+']',Fore.BLUE+smska,'@'+smss['channels'][channel]['msgs'][smska]['name']+':',smss['channels'][channel]['msgs'][smska]['msg'],Style.RESET_ALL)
-                time.sleep(0.05)
+                sleep(0.05)
               print("------------------------------------------")
               new_msg = input('>> ')
               if new_msg == '':  # обновление истории
                 if user in smss['channels'][channel]['party']: continue
                 else: 
-                  print("вы были исключены"); time.sleep(1)
+                  print("вы были исключены"); sleep(1)
                   break
               elif new_msg == ' ': break # возврат в меню
               elif new_msg.startswith("/"):
@@ -782,22 +785,22 @@ def menu() : # основное меню
                 if user in smss['channels'][channel]['party'] or user in smss['admins']:
                   if smss['channels'][channel]['party'][user]['status'] == "unmute":
                     num = len(smss['channels'][channel]['msgs']) + 1
-                    smss['channels'][channel]['msgs'][num] = {'name':user,'num':num,'msg':new_msg,'time':str(datetime.datetime.now())[5:-7]}
+                    smss['channels'][channel]['msgs'][num] = {'name':user,'num':num,'msg':new_msg,'time':str(datetime.now())[5:-7]}
                     write_sms = json_write(general_file_info[0], general_file_info[1], general_file_info[2])
                     continue
-                  else: print('вы замьючены'); time.sleep(1)
+                  else: print('вы замьючены'); sleep(1)
                 else: 
-                  print("вы были исключены"); time.sleep(1)
+                  print("вы были исключены"); sleep(1)
                   return 'break'
-          else: print(f'пользователь @{user} не состоит в беседе'); time.sleep(1)
+          else: print(f'пользователь @{user} не состоит в беседе'); sleep(1)
 
 
         elif mode[0] == "separate_update":
-            print("separate_update"); time.sleep(1)
+            print("separate_update"); sleep(1)
             subprocess.Popen([r'D:\.Profile\Desktop\hackerskie_codi\Python\projects\history_msg.exe'])
 
         elif mode[0] == "auto_update": 
-            print("auto_update"); time.sleep(1)
+            print("auto_update"); sleep(1)
             auto_history.main()
 
     elif channel.startswith("/") or channel == "admin":
@@ -834,7 +837,7 @@ def menu() : # основное меню
       print('/unmute <имя> - размутить участника')
       print('Пробел практически во всех полях ввода - возврат назад')
       input("< ")
-    else: print("нету таких"); time.sleep(1)
+    else: print("нету таких"); sleep(1)
 
 def leave_from_acc(name, _id):
         flag[0] = 'change'
@@ -844,7 +847,7 @@ def leave_from_acc(name, _id):
         local['status'] = "False"
         update_write_local = json_write(local_file_info[0], local_file_info[1], local_file_info[2])
         update_write = json_write(general_file_info[0], general_file_info[1], general_file_info[2])
-        print(local); time.sleep(1)
+        print(local); sleep(1)
 
 
 def start_menu() : # начальное меню
@@ -861,6 +864,7 @@ def start_menu() : # начальное меню
 
 
 def main ():  # центральная догма
+  print(version)
   while True:
     flag_1 = [None]
     _crossPlatform = crossPlatform()
@@ -909,7 +913,7 @@ def main ():  # центральная догма
       def loop_two(): # поток чтения
        while not stop_event.is_set():
         while True:
-          time.sleep(1)
+          sleep(1)
           _read_local = json_read(local_file_info[0], local_file_info[1], local_file_info[2])
           _read = json_read(general_file_info[0], general_file_info[1], general_file_info[2])
 
