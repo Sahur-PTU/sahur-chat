@@ -26,7 +26,7 @@ class datatools:
         with open(filepath, 'r', encoding='utf-8') as logFile:
             msgs = logFile.readlines()
       except FileNotFoundError: 
-        self.add(filepath, " create msgs file ")
+        self.add(filepath, "create msgs file")
 
 
 
@@ -48,8 +48,19 @@ def handle(address, cid):
                         else: 
                             global msgs
                             msgs.append(text)
-                            datatools.add(MSGS_PATH, text)
-                            print('\033[32m client:', text, '\033[0m')
+                            update_flag = True
+                            
+                            def output():
+                                datatools.read(MSGS_PATH)
+                                for msg in msgs:
+                                    if msg.startswith('server'):
+                                        print('\033[32m', text, '\033[0m')
+                                    else:
+                                        print('\033[35m', text, '\033[0m')
+                            
+                            if update_flag == True: 
+                                output()
+                                update_flag = False
                     
             def write():
                     global user
