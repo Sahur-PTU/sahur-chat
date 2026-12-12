@@ -21,19 +21,19 @@ user = None
 
 msgs = []
 
-class datatools:
-    def add(self, filepath=MSGS_PATH, data="null"):
-      global msgs
-      with open(filepath, 'a', encoding='utf-8') as logFile:
-          msgs.append(data)
 
-    def read(self, filepath=MSGS_PATH):
+def file_add(filepath=MSGS_PATH, data="null"):
+        global msgs
+        with open(filepath, 'a', encoding='utf-8') as logFile:
+            logFile.write(data)
+
+def file_read(filepath=MSGS_PATH):
       try:
         global msgs
         with open(filepath, 'r', encoding='utf-8') as logFile:
             msgs = logFile.readlines()
       except FileNotFoundError: 
-        self.add(filepath, "create msgs file")
+        file_add(filepath, "create msgs file")
 
 
 
@@ -54,10 +54,11 @@ def handle(address, cid):
                         else: 
                             global msgs
                             msgs.append(text)
+                            file_add(MSGS_PATH, text)
                             update_flag = True
                             
                             def output():
-                                datatools.read(MSGS_PATH)
+                                file_read(MSGS_PATH)
                                 for msg in msgs:
                                     if msg.startswith('server'):
                                         print('\033[32m', text, '\033[0m')
@@ -85,6 +86,9 @@ def handle(address, cid):
 
     except ConnectionResetError:
         print('connection reset')
+    except Exception as err:
+        print(f"\033[31m{type(err).__name__}\033[33m: {err}\033[0m")
+        return 0
     finally:
         connections[cid]['status'] = False
         print(connections[cid])
