@@ -2,12 +2,14 @@
 #import os
 import socket
 from time import time, sleep
+from datetime import datetime
 import threading
 
 """ return codes: 
  0  - ошибка
  1  - планированное прерывание
- 2  - второй конец закрыл соеденение
+ 2  - этот конец закрыл соеденение
+ 3  - второй конец закрыл соеденение
 """
 
 MSGS_PATH = "msgs.txt"
@@ -42,7 +44,7 @@ def handle():
               pac = sct.recv(1024) # принятие 
               if not pac:
                   print('server closed connection')
-                  return 2
+                  return 3
               try: text = pac.decode('utf-8', errors='replace')
               except Exception: text = repr(pac)
               else:
@@ -105,7 +107,7 @@ def start_tun():
     except Exception as err:
        print(f"\033[31m{type(err).__name__}\033[33m: {err}\033[0m")
     finally:
-      sct.close()
+       sct.close()
     
 
 
@@ -113,7 +115,7 @@ def start_tun():
 def main():
   start_tun()
 
-  return 2
+  return 1
   
   try:
       while True:
