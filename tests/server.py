@@ -6,6 +6,13 @@ from time import time, sleep
 from datetime import datetime
 import threading
 
+""" return codes: 
+ 0  - ошибка
+ 1  - планированное прерывание
+ 2  - этот конец закрыл соеденение
+ 3  - второй конец закрыл соеденение
+"""
+
 connections = {}
 
 MSGS_PATH = "msgs.txt"
@@ -41,9 +48,8 @@ def handle(address, cid):
                         pac = user.recv(1024)
                         if not pac:
                             print('client disconnected')
-                            break
-                        try: 
-                            text = pac.decode('utf-8', errors='replace')
+                            return 3
+                        try: text = pac.decode('utf-8', errors='replace')
                         except Exception: text = repr(pac)
                         else: 
                             global msgs
@@ -67,14 +73,11 @@ def handle(address, cid):
                     while True:
                         try: reply = input('>> ')
                         except EOFError: reply = '' 
-                        if reply == 'close': return 'close'
+                        if reply == 'close': return 2
                         if not reply: continue
                         user.sendall(reply.encode('utf-8'))
 
-            datatools.read(MSGS_PATH)
-            for msg in msgs:
-                print(msg)
-            
+
             listen_thr = threading.Thread(target=listen, name='thr-api', daemon=True)
             listen_thr.start() # start listen
             write_thr = write() # start write
@@ -101,10 +104,11 @@ def start_tun():
             cid += 1
             print(f'connected: {address}')
             new_tun = handle(address, cid)
-            if new_tun == 'close':
-                return 2
+            if new_tun == 'close': return 3
+
     except KeyboardInterrupt:
-        print('\n bye')
+        print('\n KeyboardInerrupt')
+        return 1
     finally:
         sct.close() # закрываем слушающий сокет
 
