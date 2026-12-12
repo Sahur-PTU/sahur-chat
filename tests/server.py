@@ -3,15 +3,33 @@
 #import os
 import socket
 from time import time, sleep
+from datetime import datetime
 import threading
 
 connections = {}
 
-filename = "data/output.txt"
+MSGS_PATH = "msgs.txt"
 addr = ('127.0.0.1', 2000)
-
 user = None
-  
+
+msgs = []
+
+class datatools:
+    def add(self, filepath=MSGS_PATH, data="null"):
+      global msgs
+      with open(filepath, 'a', encoding='utf-8') as logFile:
+          msgs.append(data)
+
+    def read(self, filepath=MSGS_PATH):
+      try:
+        global msgs
+        with open(filepath, 'r', encoding='utf-8') as logFile:
+            msgs = logFile.readlines()
+      except FileNotFoundError: 
+        self.add(filepath, " create msgs file ")
+
+
+
 def handle(address, cid):
     global user
     connections[cid] = {"ip": address[0], "port": address[1], "status": True}
@@ -24,19 +42,27 @@ def handle(address, cid):
                         if not pac:
                             print('client disconnected')
                             break
-                        try: text = pac.decode('utf-8', errors='replace')
+                        try: 
+                            text = pac.decode('utf-8', errors='replace')
                         except Exception: text = repr(pac)
-                        else: print('client:', text)
+                        else: 
+                            global msgs
+                            msgs.append(text)
+                            datatools.add(MSGS_PATH, text)
+                            print('\033[32m client:', text, '\033[0m')
                     
             def write():
                     global user
                     while True:
                         try: reply = input('>> ')
-                        except EOFError: reply = '' # фон/без терминала
+                        except EOFError: reply = '' 
                         if reply == 'close': return 'close'
                         if not reply: continue
                         user.sendall(reply.encode('utf-8'))
 
+            datatools.read(MSGS_PATH)
+            for msg in msgs:
+                print(msg)
             
             listen_thr = threading.Thread(target=listen, name='thr-api', daemon=True)
             listen_thr.start() # start listen
@@ -63,23 +89,22 @@ def start_tun():
             user, address = sct.accept()
             cid += 1
             print(f'connected: {address}')
-            if handle(address, cid) == 'close':
-                return
+            new_tun = handle(address, cid)
+            if new_tun == 'close':
+                return 2
     except KeyboardInterrupt:
-        print('\nbye')
+        print('\n bye')
     finally:
         sct.close() # закрываем слушающий сокет
-        
+
+
+
+
+
 if __name__ == "__main__":
-  start_tun()
-  print(connections)
-  print('end')
+    start_tun()
+
+    print(connections)
+    print('end')
 
 
-
-"""
-class user_tun:
-  def __init__(self, client_name):
-    self.client_name = client_name
-    print(client_name)
-"""
