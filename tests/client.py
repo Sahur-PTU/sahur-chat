@@ -16,13 +16,12 @@ sct = None
 
 msgs = []
 
-update_flag:bool = False
 
 class datatools:
     def add(self, filepath=MSGS_PATH, data="null"):
       global msgs
       with open(filepath, 'a', encoding='utf-8') as logFile:
-          msgs.append(data)
+            msgs.append(data)
 
     def read(self, filepath=MSGS_PATH):
       try:
@@ -30,7 +29,7 @@ class datatools:
         with open(filepath, 'r', encoding='utf-8') as logFile:
             msgs = logFile.readlines()
       except FileNotFoundError: 
-        self.add(filepath, " create msgs file ")
+        self.add(filepath, "create msgs file")
 
 
 def handle():
@@ -38,6 +37,7 @@ def handle():
     try:
       def listen():
           global sct
+          update_flag:bool = False
           while True:
               pac = sct.recv(1024) # принятие 
               if not pac:
@@ -48,7 +48,20 @@ def handle():
               else:
                    global msgs
                    msgs.append(text)
-                   print('\033[32m server:', text, '\033[0m')
+                   update_flag = True
+
+              def output():
+                    datatools.read(MSGS_PATH)
+                    for msg in msgs:
+                        if msg.startswith('server'):
+                            print('\033[32m', text, '\033[0m')
+                        else:
+                            print('\033[35m', text, '\033[0m')
+
+              if update_flag == True: 
+                  output()
+                  update_flag = False
+                        
           
       def write():
           global sct
@@ -57,18 +70,6 @@ def handle():
               if msg == 'close': break
               if not msg: continue
               sct.sendall(msg.encode('utf-8')) # отправка
-
-
-      def output_history():
-        def output():
-            datatools.read(MSGS_PATH)
-            for msg in msgs:
-                print(msg)
-
-        while True:
-          global update_flag
-          if update_flag == True:  
-              output()
 
 
       listen_thr = threading.Thread(target=listen, name='thr-api', daemon=True)
