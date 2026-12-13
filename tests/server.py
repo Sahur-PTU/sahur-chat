@@ -1,6 +1,6 @@
 #  Код сервера (server.py):
 #import requests
-#import os
+from os import system, name
 import socket
 from time import time, sleep
 from datetime import datetime
@@ -12,12 +12,13 @@ import threading
  2  - этот конец закрыл соеденение
  3  - второй конец закрыл соеденение
 """
+if name == 'nt': clearOutput = 'cls'
+else: clearOutput = 'clear'
 
 connections = {}
 
 MSGS_PATH = "msgs.txt"
 addr = ('127.0.0.1', 2000)
-user = None
 
 msgs = []
 
@@ -25,94 +26,101 @@ msgs = []
 def file_add(filepath=MSGS_PATH, data="null"):
         global msgs
         with open(filepath, 'a', encoding='utf-8') as logFile:
-            logFile.write(data)
+            logFile.write(data+'\n')
+            msgs.append(data)
 
 def file_read(filepath=MSGS_PATH):
       try:
         global msgs
         with open(filepath, 'r', encoding='utf-8') as logFile:
-            msgs = logFile.readlines()
+            msgs = []
+            for line in logFile.readlines():
+              msgs.append(line.replace('\n', ''))
       except FileNotFoundError: 
         file_add(filepath, "create msgs file")
 
 
 
-def handle(address, cid):
-    global user
+def handle(user, address, cid):
     connections[cid] = {"ip": address[0], "port": address[1], "status": True}
     print(connections[cid])
     try:
-            def listen():
-                    global user
+            def output():
+                system(clearOutput)
+                file_read(MSGS_PATH)
+                print(msgs)
+                for msg in msgs:
+                    if msg.startswith('client'):
+                        print('\033[32m', msg, '\033[0m')
+                    else: print('\033[35m', msg, '\033[0m')
+
+            def listen(user):
                     while True:
-                        pac = user.recv(1024)
-                        if not pac:
-                            print('client disconnected')
+                        try:
+                            pac = user.recv(1024) # принятие 
+                            if not pac:
+                                print('server closed connection')
+                                return 3
+                        except ConnectionResetError: 
+                            print('server closed connection')
                             return 3
+                                      
                         try: text = pac.decode('utf-8', errors='replace')
-                        except Exception: text = repr(pac)
+                        except Exception: 
+                             text = repr(pac)
+                             return 0
                         else: 
-                            global msgs
-                            msgs.append(text)
                             file_add(MSGS_PATH, text)
-                            update_flag = True
-                            
-                            def output():
-                                file_read(MSGS_PATH)
-                                for msg in msgs:
-                                    if msg.startswith('server'):
-                                        print('\033[32m', text, '\033[0m')
-                                    else:
-                                        print('\033[35m', text, '\033[0m')
-                            
-                            if update_flag == True: 
-                                output()
-                                update_flag = False
-                    
-            def write():
-                    global user
+                            output()
+
+   
+            def write(user):
                     while True:
-                        try: reply = input('>> ')
-                        except EOFError: reply = '' 
-                        if reply == 'close': return 2
-                        if not reply: continue
-                        user.sendall(reply.encode('utf-8'))
+                        msg = input('>> ')
+                        if msg == 'close': return 2
+                        if msg == '' or msg == ' ': continue
+
+                        msg = "server : "+msg
+                        user.sendall(msg.encode('utf-8'))
+                        file_add(MSGS_PATH, msg)
+                        output()
 
 
-            listen_thr = threading.Thread(target=listen, name='thr-api', daemon=True)
+            listen_thr = threading.Thread(target=listen, args=(user), name='thr-api', daemon=True)
             listen_thr.start() # start listen
-            write_thr = write() # start write
-            listen_thr.join()
+            write_thr = write(user) # start write
 
     except ConnectionResetError:
         print('connection reset')
     except Exception as err:
         print(f"\033[31m{type(err).__name__}\033[33m: {err}\033[0m")
-        return 0
     finally:
         connections[cid]['status'] = False
         print(connections[cid])
         user.close() # единственное место закрытия
 
 def start_tun():
-    cid = 0
-    sct = socket.socket(socket.AF_INET, socket.SOCK_STREAM) # создание TCP-туннеля
-    sct.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1) # чтобы порт не висел после падения
-    sct.bind(addr) 
-    sct.listen() # слушаем запросы 
-    print("waiting...")
-    try: # всё пошел обмен поехал
-        while True: 
-            global user
-            user, address = sct.accept()
+    try: 
+        cid = 0
+        sct = socket.socket(socket.AF_INET, socket.SOCK_STREAM) # создание TCP-туннеля
+        sct.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1) # чтобы порт не висел после падения
+        sct.bind(addr) 
+        sct.listen() # слушаем запросы 
+        print("waiting...")
+    
+        while True:
+            user, address = sct.accept() 
             cid += 1
             print(f'connected: {address}')
-            new_tun = handle(address, cid)
-            if new_tun == 'close': return 3
+            new_tun = handle(user, address, cid)
+            #new_tun = threading.Thread(target=handle, args=(user, address, cid), daemon=True)
+            #new_tun.start() # всё пошел обмен поехал
 
     except KeyboardInterrupt:
         print('\n KeyboardInerrupt')
         return 1
+    except Exception as err:
+        print(f"\033[31m{type(err).__name__}\033[33m: {err}\033[0m")
     finally:
         sct.close() # закрываем слушающий сокет
 
