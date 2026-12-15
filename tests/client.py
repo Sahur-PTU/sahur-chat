@@ -21,6 +21,12 @@ addr = ('127.0.0.1', 2000)
 msgs = []
 update_flag:bool = False
 
+
+def file_reset(filepath=MSGS_PATH, data="null"):
+      global update_flag
+      with open(filepath, 'w', encoding='utf-8') as logFile:
+         logFile.write(data+'\n\n')
+         update_flag = True
     
 def file_add(filepath=MSGS_PATH, data="null"):
         global msgs
@@ -38,7 +44,7 @@ def file_read(filepath=MSGS_PATH):
             for line in logFile.readlines():
                 msgs.append(line.replace('\n', ''))
       except FileNotFoundError: 
-        file_add(filepath, "create msgs file")
+        file_reset(filepath, "msgs file is created")
 
 
 
@@ -46,10 +52,10 @@ _HDR = struct.Struct('>I')       # unsigned int, big-endian, 4 байта
 MAX_MSG = 1 << 20                # 1 MiB — потолок на сообщение
 
 def send_msg(sock, text: str) -> None:
-    payload = text.encode('utf-8')
-    if len(payload) > MAX_MSG:
-        raise ValueError(f"message too long: {len(payload)} > {MAX_MSG}")
-    sock.sendall(_HDR.pack(len(payload)) + payload)
+    msg = text.encode('utf-8')
+    if len(msg) > MAX_MSG:
+        raise ValueError(f"message too long: {len(msg)} > {MAX_MSG}")
+    sock.sendall(_HDR.pack(len(msg)) + msg)
 
 def _recv_exact(sock, n: int):
     """Прочитать ровно n байт. None — если соединение закрыто."""
@@ -71,10 +77,10 @@ def recv_msg(sock):
     (length,) = _HDR.unpack(header)
     if length > MAX_MSG:
         raise ValueError(f"bad frame length: {length}")
-    payload = _recv_exact(sock, length)
-    if payload is None:
+    msg = _recv_exact(sock, length)
+    if msg is None:
         return None
-    return payload.decode('utf-8', errors='replace')
+    return msg.decode('utf-8', errors='replace')
 
 
 def handle(sct):
@@ -82,37 +88,33 @@ def handle(sct):
         def listen(sct): # Принятие 
             while not stop_event.is_set():
                 try:
-                    pac = sct.recv(1024) 
-                    if not pac:
+                    text = recv_msg(sct)
+                    if text == None:
                       print('\n server closed connection')
-                      return 3
-                except (ConnectionResetError, BrokenPipeError): 
+                      break
+                except OSError: 
                     print('\n server closed connection')
-                    return 3
-              
-                try: text = pac.decode('utf-8', errors='replace')
-                except Exception: 
-                    text = repr(pac)
-                    return 0
+                    break
                 else: 
-                    file_add(MSGS_PATH, text)
-                finally: stop_event.set()
-
-                        
+                    if text == "clear":
+                        file_reset("history is cleared")
+                    else: file_add(MSGS_PATH, text)
+            stop_event.set(); print('listen')
+        
         def write(sct): # Отправка
             while not stop_event.is_set():
-              try:
-                msg = input('> ')
-                if msg == 'close': return 2
-                if msg == '' or msg == ' ': continue
+                try:
+                    msg = input('> ')
+                    if msg == 'close': break
+                    if msg == '' or msg == ' ': continue
 
-                msg = "client : "+msg
-                sct.sendall(msg.encode('utf-8'))
-                file_add(MSGS_PATH, msg)
-              except (EOFError, KeyboardInterrupt):
-                  print('KeyboardInterrupt')
-                  break
-              finally: stop_event.set()
+                    msg = "client : "+msg
+                    send = send_msg(sct, msg)
+                    file_add(MSGS_PATH, msg)
+                except (EOFError, KeyboardInterrupt):
+                    print('KeyboardInterrupt')
+                    break
+            stop_event.set(); print('write')
 
         def output(): # Вывод
             while not stop_event.is_set():
@@ -126,6 +128,7 @@ def handle(sct):
                         else: print('\033[32m', msg, '\033[0m')
                     update_flag = False
                 stop_event.wait(0.05)
+            print('output')
 
         stop_event = threading.Event()
         listen_thr = threading.Thread(target=listen, args=(sct,), daemon=True)
@@ -136,13 +139,16 @@ def handle(sct):
         output_thr.start() # start output
         print(f"[{threading.active_count()}] {threading.enumerate()}")
 
-        try: stop_event.wait()  # ← (3) главный поток ждёт сигнала
+        try: stop_event.wait()  # главный поток ждёт сигнала
         except KeyboardInterrupt: pass
-        finally: stop_event.set()  # ← (4) страховка
-        try: sct.shutdown(socket.SHUT_RDWR)  # ← мягко сообщаем пиру «я закончил»
+        finally: stop_event.set(); print('strahovka') # страховка
+        try: sct.shutdown(socket.SHUT_RDWR)  # мягко сообщаем пиру «я закончил»
         except OSError: pass
         sct.close()
 
+    except ConnectionResetError:
+        print('connection is reset')
+        return 3
     except KeyboardInterrupt:
         print('\n [u] KeyboardInerrupt')
         return 1
@@ -157,11 +163,11 @@ def start_tun():
     try:
         sct = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         ConnBeginTime = time.time()
-        print(" connecting...")
+        print("\033[33m connecting... \033[0m")
         sct.connect((addr[0], addr[1]))
         ConnCompleteTime = time.time()
         print(f"\033[32m connected / {ConnCompleteTime-ConnBeginTime:.4f}s\033[0m")
-        handle(sct)
+        tunWithServer = handle(sct)
 
     except KeyboardInterrupt:
        print('\n [m] KeyboardInterrupt')
